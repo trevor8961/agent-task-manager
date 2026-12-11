@@ -41,11 +41,12 @@
 - [x] 测试库准备:agenttaskmanager_test + 授权;pytest 夹具(每测试重建 schema,实测 4s/60 例)
 - [x] server/ Python 包骨架(agtm)+ 迁移框架(schema_migrations + 001_init.sql);钉 pymysql<1.2(aiomysql escape 陷阱)
 - [x] 领域层:状态机(任务/子任务迁移矩阵 + actor 权限门控,TDD 矩阵全覆盖)+ uuid7 生成器
-- [ ] 领域层:服务层(原子五合一事务、takeover 关卡、红线集合)
-- [ ] 视图层:pydantic 实体 + 视图模型(pydantic-resolve Core API)
-- [ ] HTTP API:任务 CRUD/列表排序筛选/详情组装/设置
-- [ ] MCP server:FastMCP 工具 + 守则 + 一致性测试(FastMCP 客户端驱动)
-- [ ] 中文搜索:ngram FULLTEXT + LIKE 回退
+- [x] MCP server:FastMCP 13 工具 + 守则 + 一致性测试(FastMCP 客户端驱动,8 例全绿)
+- [x] HTTP API:任务 CRUD/列表排序筛选/详情组装/设置(checkpoint 回退/标坏/中文搜索)(10 例全绿)
+- [x] v0.1 最小 Dashboard(web_static/index.html,单文件原生 JS)
+- [ ] **重构(2026-12-12 用户暂停触发,AGENTS.md 已立)**:技术分层 → 领域包(core/task/http/mcp)、
+      补上声明过的 pydantic-resolve 视图层、统一异常处理、连接池、日志;结构债详见 AGENTS.md 事件记录
+- [ ] 视图层:pydantic 实体 + 视图模型(pydantic-resolve Core API)→ 并入重构项
 - [ ] 阶段门禁:全量回归通过 + 冷眼审查
 
 ### P3 Web(Vue 3 + Vuetify)
