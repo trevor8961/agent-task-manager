@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>任务跟踪工具 — 场景流程图 (需求 v1.0 对齐稿)</title>
+<style>
+  body { background: #f4f6fa; color: #2b3348; font-family: -apple-system, "PingFang SC", sans-serif; margin: 0; padding: 40px 24px; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; color: #2f56c1; }
+  .subtitle { color: #8a92a6; margin-top: -14px; font-size: 14px; }
+  section { margin-top: 48px; background: #ffffff; border: 1px solid #dfe3ec; border-radius: 12px; padding: 24px 28px; box-shadow: 0 1px 3px rgba(30,40,80,.06); }
+  h2 { color: #5f3dc4; font-size: 19px; margin-top: 0; }
+  .note { background: #fff8ec; border-left: 3px solid #e8a33d; color: #9a6612; padding: 10px 14px; font-size: 13.5px; border-radius: 0 6px 6px 0; margin-top: 14px; line-height: 1.7; }
+  .mermaid { display: flex; justify-content: center; background: #ffffff; border: 1px solid #eef0f5; border-radius: 8px; padding: 18px 8px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>任务跟踪工具 — 场景流程图</h1>
+  <p class="subtitle">需求 v1.0 对齐稿 · 2026-12 · 👤 标注 = 人类决策点</p>
+  <div id="content"></div>
+  <div id="err" style="display:none; margin-top:24px; padding:14px; background:#fff0f3; border:1px solid #e64980; color:#c2255c; border-radius:8px; font-family:monospace; font-size:13px; white-space:pre-wrap;"></div>
+</div>
+
+<script src="vendor/mermaid.min.js"></script>
+<script>
+const diagrams = [
+{
+  title: "图 1 · 系统架构与数据流(谁和谁说话)",
+  code: `flowchart LR
+    subgraph SVC["本地服务(核心,唯一事实来源的守护者)"]
+        MCP["MCP Server"]
+        HTTP["HTTP API"]
+        DB[("SQLite (WAL)")]
+    end
+    AG["pi agent (1~N 个 session)"]
+    WEB["网页 Dashboard (全功能客户端)"]
+    BAR["Swift 菜单栏 (瘦客户端,不碰 SQLite)"]
+    TERM["Terminal"]
+
+    AG -- "MCP 工具(执行/汇报/打卡)" --> MCP
+    MCP --> DB
+    WEB -- "HTTP(浏览 + 人的调度操作)" --> HTTP
+    BAR -- "HTTP(只读概要)" --> HTTP
+    HTTP --> DB
+    BAR -- "New Session / Resume (原生拉起)" --> TERM
+    WEB -- "URL scheme 请求拉起终端" --> BAR
+    TERM -- "cd work_dir && pi --resume id" --> AG`,
+  note: "对齐点:Swift 壳不直连数据库,它的一切信息来自 HTTP;网页 UI 的『拉终端』请求转交给 Swift 壳执行(浏览器自己做不到)。"
+},
+{
+  title: "图 2 · 任务常规生命周期(happy path + 日常循环)",
+  code: `flowchart TD
+    A["👤 人:创建任务(标题/标签/优先级 P0-P2/可选 repo+branch)"] --> B["👤 人:点 Resume 续跑 或自己在终端启动 pi"]
+    B --> C["agent:start_task + attach_session (work_dir + session_id)"]
+    C --> D["agent:plan_task 拆子任务(3~7 个,每个可客观判断 done)"]
+    D --> E{"🔁 执行循环"}
+    E -- "子任务完成" --> F["agent:complete_subtask → 自动写 event → 按规则写 checkpoint"]
+    F --> E
+    E -- "计划本身变化(增/删/改/取消子任务)" --> G["agent:更新子任务清单 → 写 checkpoint 说明原因(取消的子任务保留置灰)"]
+    G --> E
+    E -- "遇到障碍" --> H["agent:block_task + 原因 → 出现在 popover 警告区"]
+    H --> I["👤 人:处理(或 agent 自行解决后 unblock)"]
+    I --> E
+    E -- "全部子任务完成" --> J["agent:complete_task(附一句成果摘要)"]
+    J --> K["任务移入已完成区;耗时/统计从 events 自动算出(无需人维护任何字段)"]`,
+  note: "对齐点:打卡只发生在两类时刻(子任务完成 / 计划变更),agent 不写过程流水;blocked 一定带原因,是 agent 向你『说话』的通道。"
+},
+{
+  title: "图 3 · 腐化恢复流程(session 替换 + 三方对账)",
+  code: `flowchart TD
+    A["👤 人:察觉 session 腐化(健忘 / 重复劳动 / 自相矛盾)"] --> B{"读任务详情,current checkpoint 是否可信?"}
+    B -- "可信,只是 session 烂了" --> D
+    B -- "current 本身就有问题" --> C2["先走图4:回退到可靠旧档"]
+    C2 --> D
+    D["👤 人:点 New Session(唯一入口,agent 无权自己替换)"] --> E["App:Terminal 打开 work_dir,启动全新 pi"]
+    E --> F["新 agent:get_task_context + 三方对账"]
+    subgraph RECON["对账:checkpoint(意图)↔ git 历史(证据)↔ 工作区(现状)"]
+      T1["diff 变更能否对应子任务/事件/打卡?"]
+    end
+    F --> RECON --> G{"对账结果"}
+    G -- "一致,或现实领先且变更可追溯" --> H["以现实为准修正认知 → 写接管 checkpoint(记录 git anchor=HEAD)"]
+    G -- "存在孤儿变更:不属于任何记录的改动" --> W["⚠️ agent 必须停止:列出孤儿变更清单,请求人裁决"]
+    W --> I{"👤 人裁决:回滚 or 保留?"}
+    I -- "回滚到 anchor" --> R["清污至干净基线 → 写接管 checkpoint(标注已回滚)"]
+    I -- "人工确认保留" --> H2["纳入认知但标注来源存疑"]
+    H --> J["旧 session 标记 replaced(保留,时间线里可查)"]
+    R --> J
+    H2 --> J
+    J --> K["新 session 接续执行循环(图2)"]`,
+  note: "对齐点:替换永远由人触发;新 agent 的核对是三方对账(意图↔证据↔现状),不是单方面相信现实;发现孤儿变更必须停手交人裁决——黄金法则:接管 checkpoint 不得静默吸收未解释变更。"
+},
+{
+  title: "图 4 · checkpoint 回退分支(A→B→C→D,D 坏了)",
+  code: `flowchart TD
+    A["checkpoint 历史(append-only):A → B → C → D,D 是 current"] --> B["👤 人:发现 D 有问题"]
+    B --> C["👤 人:阅读 C,主观判断 C 更可靠"]
+    C --> D["👤 人在 UI 上:Mark D as faulty + Use C as reference(C 变成 current,系统不建 DAG)"]
+    D --> E["👤 人:点 New Session(进入图 3 流程)"]
+    E --> F["新 agent 以 C 为底 + 核对现实"]
+    F --> G["新 agent 写 E(内容中说明:D 与实际不符,以 C 为基线)"]
+    G --> H["链条自动重新线性化:A→B→C→E;D 保留但标 faulty,C 标 superseded;分支拓扑只短暂存在,从不持久化"]`,
+  note: "对齐点:分支是转瞬即逝的人类决策,不是数据结构;没有 parent 指针、没有合并逻辑,坏档永不删除。"
+},
+{
+  title: "图 5 · 菜单栏递进交互(三层注意力)",
+  code: `flowchart TD
+    A["点击菜单栏图标"] --> B["Swift popover(概要层 · 80% 场景止步于此)"]
+    B --> C1["Active 任务列表(标题 + 状态点 + 距上次打卡时间)"]
+    B --> C2["警告区:blocked 任务 / checkpoint 过旧 / 目录重叠"]
+    B --> C3["每任务行内 Resume 按钮"]
+    B --> C4["Open Dashboard 按钮"]
+    C3 -- "点击(最快路径,不开浏览器)" --> D["Terminal:cd work_dir && pi --resume id"]
+    C4 -- "点击(进入管理层)" --> E["默认浏览器打开 Dashboard(建任务/改优先级/读详情/换档)"]`,
+  note: "对齐点:交互是递进的——扫一眼(popover)→ 点一下(直拉终端)→ 进去细看(浏览器);Swift 壳永远是概要,网页永远是全量。"
+},
+{
+  title: "图 6 · 目录重叠警告(并发保护)",
+  code: `flowchart LR
+    S1["Session 1: ~/ubisoft (active)"]
+    S2["Session 2: ~/ubisoft/backend (active)"]
+    W["⚠️ UI 黄色警告:文件读写可能互相污染(git 单 workdir 同时只能一个分支,分支不同也不能豁免)"]
+    S1 -. "work_dir 相等 或 互为祖先/后代目录" .-> W
+    S2 -.-> W`,
+  note: "对齐点:警告不硬禁止(存在『需要时』的场景),但必须可见;检测规则是前缀判断,不是字符串相等。"
+}
+];
+
+const container = document.getElementById('content');
+diagrams.forEach(d => {
+  const sec = document.createElement('section');
+  const h2 = document.createElement('h2');
+  h2.textContent = d.title;
+  const pre = document.createElement('pre');
+  pre.className = 'mermaid';
+  pre.textContent = d.code;          // textContent 避免 <br/> 被浏览器吞掉
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = 'Ⓐ ' + d.note;
+  sec.append(h2, pre, note);
+  container.appendChild(sec);
+});
+
+window.addEventListener('error', function(e){
+  const d = document.getElementById('err');
+  if (d) { d.style.display='block'; d.textContent = '⚠️ JS 错误: ' + (e.message || e.type); }
+}, true);
+
+window.addEventListener('load', async function () {
+  const err = document.getElementById('err');
+  if (typeof mermaid === 'undefined') {
+    err.style.display = 'block';
+    err.textContent = '⚠️ mermaid.min.js 加载失败(检查 docs/vendor/mermaid.min.js 是否存在)';
+    return;
+  }
+  try {
+    mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose',
+      themeVariables: { fontSize: '14px', background: '#ffffff' } });
+    await mermaid.run({ querySelector: '.mermaid' });
+  } catch (e) {
+    err.style.display = 'block';
+    err.textContent = '⚠️ 渲染失败: ' + (e && e.message ? e.message : String(e));
+  }
+});
+</script>
+</body>
+</html>
