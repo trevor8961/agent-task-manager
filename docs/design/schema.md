@@ -101,7 +101,6 @@ CREATE TABLE sessions (
   id          BINARY(16) PRIMARY KEY,
   task_id     BINARY(16) NOT NULL,
   user_id     BINARY(16) NOT NULL,             -- session 跑在谁的机器上(团队化后 Resume 仅本人可用)
-  engine      VARCHAR(16) NOT NULL DEFAULT 'pi',
   session_id  VARCHAR(64) NOT NULL,          -- pi session uuid(work_dir + session_id 强绑定)
   work_dir    VARCHAR(512) NOT NULL,
   status      VARCHAR(16) NOT NULL DEFAULT 'active'
@@ -197,6 +196,11 @@ CREATE TABLE task_deletions (
 **ADR-05 actor 模型最小团队保险。** users 表 + tasks.owner_user_id + events.actor_user_id/actor_type +
 sessions.user_id + checkpoints.author_user_id + subtasks.created_by_user_id/_type(全部默认 seed 用户)。
 动机:团队化需要「谁/谁的 agent」语义,事后补全量事件语义远贵于现在加列。v1 无鉴权,role 仅预留。
+
+**ADR-07 不设 engine 字段(v1)。** sessions 不记录所属 agent 引擎:①v1 唯一引擎=pi,字段无现实数据;②返工成本≈零(v2 引入时 ADD COLUMN nullable +
+backfill 'pi',v1 全部 session 均为 pi,无损)——按「可逆增量推迟,不可逆才预付」原则归类为推迟项,与 UUID/actor 的预付保险性质相反;
+③schema 字段即 API 表面,无人调用的字段会诱发无人要求的衍生行为。v2 多引擎设计备忘:engine 由
+**MCP 接线声明**(各引擎接入配置命令行带 --engine 参数,谁接线谁声明),不由 agent 自报——结构可靠。〔依据 R-14 注〕
 
 **ADR-06 settings 归属分层。** 每项 setting 必须标注归属层级:global(全团队)/per-user/per-device。
 现状:terminal={type,command_template} 属 **per-device**(每人终端不同,团队化时需拆出本地配置通道)。
