@@ -12,7 +12,6 @@ import pytest
 from agtm import service
 from agtm.domain.brief import Brief
 from agtm.domain.states import Actor, DomainError
-from agtm.ids import uuid7
 
 
 def make_brief(**over) -> Brief:
@@ -137,12 +136,12 @@ async def test_gate_blocks_writes_until_takeover_checkpoint(db) -> None:
     await service.checkpoint_task(
         db.conn, tid, make_brief(), "milestone", ctx(uid, "s1")
     )
-    await service.attach_session(db.conn, tid, "s2", "/tmp/wd", ctx(uid, "s2"))
     await service.plan_task(
         db.conn, tid, [service.PlanItem(op="add", title="step")],
-        make_brief(), ctx(uid, "s2"),
+        make_brief(), ctx(uid, "s1"),
     )
     sid = await db.fetchone("SELECT id FROM subtasks WHERE task_id = %s", (tid,))
+    await service.attach_session(db.conn, tid, "s2", "/tmp/wd", ctx(uid, "s2"))
 
     with pytest.raises(DomainError) as exc:
         await service.complete_subtask(db.conn, tid, sid[0], make_brief(), ctx(uid, "s2"))
@@ -157,9 +156,8 @@ async def test_gate_blocks_writes_until_takeover_checkpoint(db) -> None:
         db.conn, tid, make_brief(), "takeover", ctx(uid, "s2")
     )
     await service.complete_subtask(db.conn, tid, sid[0], make_brief(), ctx(uid, "s2"))
-    assert await db.fetchone(
-        "SELECT status FROM subtasks WHERE id = %s", (sid[0],)
-    )[0] == "done"
+    row = await db.fetchone("SELECT status FROM subtasks WHERE id = %s", (sid[0],))
+    assert row[0] == "done"
 
 
 async def test_gate_not_armed_on_fresh_task(db) -> None:
@@ -170,13 +168,12 @@ async def test_gate_not_armed_on_fresh_task(db) -> None:
     )
     sid = await db.fetchone("SELECT id FROM subtasks WHERE task_id = %s", (tid,))
     await service.complete_subtask(db.conn, tid, sid[0], make_brief(), ctx(uid, "s1"))
-    assert await db.fetchone(
-        "SELECT status FROM subtasks WHERE id = %s", (sid[0],)
-    )[0] == "done"
+    row = await db.fetchone("SELECT status FROM subtasks WHERE id = %s", (sid[0],))
+    assert row[0] == "done"
 
 
 async def test_write_requires_attached_session(db) -> None:
-    uid, tid = await fresh_task(db)
+    uid, tid = await started_task(db, "s1")
     with pytest.raises(DomainError) as exc:
         await service.block_task(db.conn, tid, "waiting", ctx(uid, "s-ghost"))
     assert exc.value.code == "not_attached"
@@ -194,12 +191,10 @@ async def test_checkpoint_supersedes_current_and_moves_pointer(db) -> None:
         db.conn, tid, make_brief(), "milestone", ctx(uid, "s1")
     )
     assert c1 != c2
-    assert await db.fetchone(
-        "SELECT status FROM checkpoints WHERE id = %s", (c1,)
-    )[0] == "superseded"
-    assert await db.fetchone(
-        "SELECT status FROM checkpoints WHERE id = %s", (c2,)
-    )[0] == "current"
+    r1 = await db.fetchone("SELECT status FROM checkpoints WHERE id = %s", (c1,))
+    r2 = await db.fetchone("SELECT status FROM checkpoints WHERE id = %s", (c2,))
+    assert r1[0] == "superseded"
+    assert r2[0] == "current"
     pointer = await db.fetchone("SELECT current_checkpoint_id FROM tasks WHERE id = %s", (tid,))
     assert pointer[0] == c2
 
@@ -229,7 +224,8 @@ async def test_complete_subtask_is_five_in_one(db) -> None:
     )
     assert row[0] == "done" and row[1] is not None
     cp = await db.fetchone(
-        "SELECT id, kind, status FROM checkpoints WHERE task_id = %s ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, kind, status FROM checkpoints "
+        "WHERE task_id = %s ORDER BY created_at DESC LIMIT 1",
         (tid,),
     )
     assert cp[1] == "milestone" and cp[2] == "current"
@@ -245,7 +241,8 @@ async def test_complete_subtask_is_five_in_one(db) -> None:
 async def test_plan_remove_cancels_not_deletes(db) -> None:
     uid, tid = await started_task(db, "s1")
     await service.plan_task(
-        db.conn, tid, [service.PlanItem(op="add", title="a"), service.PlanItem(op="add", title="b")],
+        db.conn, tid,
+        [service.PlanItem(op="add", title="a"), service.PlanItem(op="add", title="b")],
         make_brief(), ctx(uid, "s1"),
     )
     sid = (await db.fetchone("SELECT id FROM subtasks WHERE title = %s", ("a",)))[0]
@@ -254,7 +251,8 @@ async def test_plan_remove_cancels_not_deletes(db) -> None:
         make_brief(), ctx(uid, "s1"),
     )
     assert await db.count("subtasks", "id = %s", (sid,)) == 1  # 保留,置灰
-    assert await db.fetchone("SELECT status FROM subtasks WHERE id = %s", (sid,))[0] == "cancelled"
+    row = await db.fetchone("SELECT status FROM subtasks WHERE id = %s", (sid,))
+    assert row[0] == "cancelled"
 
 
 async def test_update_subtask_blocked_requires_note(db) -> None:
@@ -265,7 +263,7 @@ async def test_update_subtask_blocked_requires_note(db) -> None:
     )
     sid = (await db.fetchone("SELECT id FROM subtasks WHERE task_id = %s", (tid,)))[0]
     with pytest.raises(DomainError) as exc:
-        await service.update_subtask_status(db.conn, tid, sid, "in_progress", "", ctx(uid, "s1"))
+        await service.update_subtask_status(db.conn, tid, sid, "blocked", "", ctx(uid, "s1"))
     assert exc.value.code == "note_required"
 
 
@@ -275,9 +273,11 @@ async def test_update_subtask_blocked_requires_note(db) -> None:
 async def test_block_unblock_flow(db) -> None:
     uid, tid = await started_task(db, "s1")
     await service.block_task(db.conn, tid, "waiting for review", ctx(uid, "s1"))
-    assert await db.fetchone("SELECT status FROM tasks WHERE id = %s", (tid,))[0] == "blocked"
+    blocked = await db.fetchone("SELECT status FROM tasks WHERE id = %s", (tid,))
+    assert blocked[0] == "blocked"
     await service.unblock_task(db.conn, tid, "review done", ctx(uid, "s1"))
-    assert await db.fetchone("SELECT status FROM tasks WHERE id = %s", (tid,))[0] == "in_progress"
+    unblocked = await db.fetchone("SELECT status FROM tasks WHERE id = %s", (tid,))
+    assert unblocked[0] == "in_progress"
 
 
 async def test_complete_task_rejects_open_subtasks(db) -> None:
@@ -304,7 +304,8 @@ async def test_cancel_task_agent_rejected_human_ok(db) -> None:
         await service.cancel_task(db.conn, tid, "bored", ctx(uid, "s1", kind=Actor.AGENT))
     assert exc.value.code == "actor_not_allowed"
     await service.cancel_task(db.conn, tid, "pivoting", ctx(uid, kind=Actor.HUMAN))
-    assert await db.fetchone("SELECT status FROM tasks WHERE id = %s", (tid,))[0] == "cancelled"
+    row = await db.fetchone("SELECT status FROM tasks WHERE id = %s", (tid,))
+    assert row[0] == "cancelled"
 
 
 # ---------- checkpoint reference / faulty (R-08, human ops) ----------
@@ -316,8 +317,12 @@ async def test_mark_faulty_clears_pointer(db) -> None:
         db.conn, tid, make_brief(), "milestone", ctx(uid, "s1")
     )
     await service.mark_checkpoint_faulty(db.conn, tid, cid, uid)
-    assert await db.fetchone("SELECT status FROM checkpoints WHERE id = %s", (cid,))[0] == "faulty"
-    assert await db.fetchone("SELECT current_checkpoint_id FROM tasks WHERE id = %s", (tid,)) == (None,)
+    faulty = await db.fetchone("SELECT status FROM checkpoints WHERE id = %s", (cid,))
+    assert faulty[0] == "faulty"
+    pointer = await db.fetchone(
+        "SELECT current_checkpoint_id FROM tasks WHERE id = %s", (tid,)
+    )
+    assert pointer == (None,)
 
 
 async def test_set_reference_rejects_faulty(db) -> None:
@@ -335,4 +340,5 @@ async def test_set_reference_rejects_faulty(db) -> None:
     await service.set_reference_checkpoint(db.conn, tid, c1, uid)
     row = await db.fetchone("SELECT current_checkpoint_id FROM tasks WHERE id = %s", (tid,))
     assert row[0] == c1
-    assert await db.fetchone("SELECT status FROM checkpoints WHERE id = %s", (c1,))[0] == "current"
+    cur = await db.fetchone("SELECT status FROM checkpoints WHERE id = %s", (c1,))
+    assert cur[0] == "current"

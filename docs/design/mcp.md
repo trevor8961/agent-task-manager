@@ -69,7 +69,7 @@ start_task(task_id: UUID, session_id: str, work_dir: str) -> TaskState
 
 ### plan_task —— R-03/R-05(brief 必填)
 ```python
-plan_task(task_id: UUID, items: list[PlanItem], brief: str) -> SubtaskList
+plan_task(task_id: UUID, items: list[PlanItem], brief: Brief) -> SubtaskList
 # PlanItem: {op: add|remove|update, subtask_id?: UUID, title?: str, sort_order?: int}
 ```
 - 增量式增删改,非整体替换(计划是活的)
@@ -89,7 +89,7 @@ update_subtask_status(task_id: UUID, subtask_id: UUID, status: SubtaskStatus,
 
 ### complete_subtask —— R-05(brief 必填,协议打卡)
 ```python
-complete_subtask(task_id: UUID, subtask_id: UUID, brief: str) -> SubtaskState
+complete_subtask(task_id: UUID, subtask_id: UUID, brief: Brief) -> SubtaskState
 ```
 - 前置:todo 或 in_progress(直达允许)
 - 事务:子任务→done、completed_at、event、**checkpoint(kind=milestone)**、last_activity_at——五合一原子
@@ -97,7 +97,7 @@ complete_subtask(task_id: UUID, subtask_id: UUID, brief: str) -> SubtaskState
 
 ### checkpoint_task —— R-05/R-07/R-09
 ```python
-checkpoint_task(task_id: UUID, brief: str, kind: str = "milestone",
+checkpoint_task(task_id: UUID, brief: Brief, kind: str = "milestone",
                 git_anchors: list[{repo_path, head}] | None = None) -> CheckpointRef
 # kind ∈ milestone | takeover
 ```
