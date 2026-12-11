@@ -154,36 +154,48 @@ async def _write_checkpoint(
     return cid
 
 
-async def _gate(conn: aiomysql.Connection, task_id: bytes, ctx: CallCtx) -> None:
-    """R-09: agent sessions must verify before writing on a task with history."""
-    if ctx.type is not Actor.AGENT or ctx.session_id is None:
-        return
+async def gate_status(
+    conn: aiomysql.Connection, task_id: bytes, session_id: str | None
+) -> str:
+    """'no_session' | 'unarmed' | 'armed' | 'released' — shared by gate + get_task_context."""
+    if session_id is None:
+        return "unarmed"
     session = await _fetchone(
         conn,
         "SELECT started_at FROM sessions "
         "WHERE task_id = %s AND session_id = %s AND status = 'active'",
-        (task_id, ctx.session_id),
+        (task_id, session_id),
     )
     if session is None:
-        raise DomainError(
-            "not_attached",
-            "Your session is not attached to this task. Call start_task "
-            "(new task) or attach_session (taking over) first.",
-        )
+        return "no_session"
     had_history = await _exists(
         conn,
         "SELECT 1 FROM checkpoints WHERE task_id = %s AND created_at < %s LIMIT 1",
         (task_id, session[0]),
     )
     if not had_history:
-        return
+        return "unarmed"
     verified = await _exists(
         conn,
         "SELECT 1 FROM checkpoints WHERE task_id = %s AND author_session_id = %s "
         "AND kind = 'takeover' LIMIT 1",
-        (task_id, ctx.session_id),
+        (task_id, session_id),
     )
-    if not verified:
+    return "released" if verified else "armed"
+
+
+async def _gate(conn: aiomysql.Connection, task_id: bytes, ctx: CallCtx) -> None:
+    """R-09: agent sessions must verify before writing on a task with history."""
+    if ctx.type is not Actor.AGENT or ctx.session_id is None:
+        return
+    state = await gate_status(conn, task_id, ctx.session_id)
+    if state == "no_session":
+        raise DomainError(
+            "not_attached",
+            "Your session is not attached to this task. Call start_task "
+            "(new task) or attach_session (taking over) first.",
+        )
+    if state == "armed":
         raise DomainError("takeover_pending", TAKEOVER_GUIDANCE)
 
 
@@ -339,6 +351,94 @@ async def _workdir_overlap(conn: aiomysql.Connection, work_dir: str) -> list[str
         for (wd,) in rows
         if wd != work_dir and (wd.startswith(work_dir + "/") or work_dir.startswith(wd + "/"))
     ]
+
+
+async def create_task_human(
+    conn: aiomysql.Connection,
+    ctx: CallCtx,
+    title: str,
+    description: str = "",
+    work_dir: str | None = None,
+    priority: int = 2,
+    due_at: str | None = None,
+    tags: list[str] | None = None,
+) -> bytes:
+    """HTTP creation: humans may set priority and create tags on the fly (R-15)."""
+    tags = tags or []
+    async with _tx(conn):
+        for name in tags:
+            await _execute(
+                conn,
+                "INSERT INTO tags (id, name) SELECT %s, %s FROM DUAL "
+                "WHERE NOT EXISTS (SELECT 1 FROM tags WHERE name = %s)",
+                (uuid7(), name, name),
+            )
+        tid = uuid7()
+        await _execute(
+            conn,
+            "INSERT INTO tasks (id, owner_user_id, title, description, work_dir, "
+            "priority, due_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (tid, ctx.user_id, title, description or None, work_dir, priority, due_at),
+        )
+        for name in tags:
+            await _execute(
+                conn,
+                "INSERT INTO task_tags (task_id, tag_id) "
+                "SELECT %s, id FROM tags WHERE name = %s",
+                (tid, name),
+            )
+        await _write_event(
+            conn, tid, ctx, "task_created", {"title": title, "via": "http"}
+        )
+    return tid
+
+
+async def update_task_human(
+    conn: aiomysql.Connection,
+    ctx: CallCtx,
+    task_id: bytes,
+    title: str | None = None,
+    description: str | None = None,
+    priority: int | None = None,
+    due_at: str | None = None,
+    work_dir: str | None = None,
+    tags: list[str] | None = None,
+) -> None:
+    """HTTP edit: human scheduling fields (R-15). Tag set replaced wholesale."""
+    async with _tx(conn):
+        _, _status = await _load_task(conn, task_id)
+        sets, args = [], []
+        for col, val in (
+            ("title", title), ("description", description), ("priority", priority),
+            ("due_at", due_at), ("work_dir", work_dir),
+        ):
+            if val is not None:
+                sets.append(f"{col} = %s")
+                args.append(val)
+        if sets:
+            args.append(task_id)
+            await _execute(
+                conn, f"UPDATE tasks SET {', '.join(sets)} WHERE id = %s", tuple(args)
+            )
+        if tags is not None:
+            for name in tags:
+                await _execute(
+                    conn,
+                    "INSERT INTO tags (id, name) SELECT %s, %s FROM DUAL "
+                    "WHERE NOT EXISTS (SELECT 1 FROM tags WHERE name = %s)",
+                    (uuid7(), name, name),
+                )
+            await _execute(
+                conn, "DELETE FROM task_tags WHERE task_id = %s", (task_id,)
+            )
+            for name in tags:
+                await _execute(
+                    conn,
+                    "INSERT INTO task_tags (task_id, tag_id) "
+                    "SELECT %s, id FROM tags WHERE name = %s",
+                    (task_id, name),
+                )
+        await _write_event(conn, task_id, ctx, "task_updated", {"via": "http"})
 
 
 # ---------- protocol moments (R-05) ----------

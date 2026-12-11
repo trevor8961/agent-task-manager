@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentTaskManager</title>
+<style>
+  :root { font-family: -apple-system, "PingFang SC", sans-serif; }
+  * { box-sizing: border-box; }
+  body { background: #f4f6fa; color: #2b3348; margin: 0; padding: 28px; }
+  h1 { font-size: 22px; color: #2f56c1; margin: 0 0 4px; }
+  .sub { color: #8a92a6; font-size: 13px; margin-bottom: 20px; }
+  .bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  input, select, button {
+    border: 1px solid #d3d9e4; border-radius: 8px; padding: 8px 12px; font-size: 14px;
+    background: #fff; color: #2b3348;
+  }
+  button { cursor: pointer; }
+  button.primary { background: #2f56c1; color: #fff; border-color: #2f56c1; }
+  button.ghost { background: transparent; }
+  button.danger { color: #c0392b; border-color: #e0b4b0; }
+  button.link { border: none; background: none; color: #2f56c1; padding: 4px 6px; }
+  .card { background: #fff; border: 1px solid #dfe3ec; border-radius: 12px;
+          padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(30,40,80,.06); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: #8a92a6; font-weight: 500; font-size: 12px;
+       text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px; }
+  td { padding: 10px; border-top: 1px solid #eef1f6; vertical-align: top; }
+  tr.row { cursor: pointer; }
+  tr.row:hover { background: #f8fafd; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .p0 { background: #e74c3c; } .p1 { background: #f1c40f; } .p2 { background: #5dade2; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .st-pending { background: #eef1f6; color: #5d6b85; }
+  .st-in_progress { background: #e6f6ec; color: #1e8e4e; }
+  .st-blocked { background: #fdf0e4; color: #b96a1e; }
+  .st-done, .st-cancelled { background: #eef1f6; color: #8a92a6; }
+  .st-todo { background: #eef1f6; color: #5d6b85; }
+  .agent-chip { background: #efe7fa; color: #7d3cc9; font-size: 11px; padding: 1px 7px;
+                border-radius: 8px; margin-left: 8px; }
+  .tag { background: #eef3fb; color: #2f56c1; font-size: 12px; padding: 2px 9px;
+         border-radius: 9px; margin-right: 4px; display: inline-block; }
+  .muted { color: #8a92a6; font-size: 12.5px; }
+  .warn { color: #b96a1e; font-size: 12.5px; }
+  h2 { font-size: 18px; margin: 0 0 10px; color: #5f3dc4; }
+  h3 { font-size: 14px; margin: 18px 0 8px; color: #5d6b85; text-transform: uppercase;
+       letter-spacing: .04em; }
+  .brief { background: #f8fafd; border-radius: 8px; padding: 12px 14px; font-size: 13.5px;
+           line-height: 1.6; white-space: pre-wrap; }
+  .cp.current { border-color: #2f56c1; }
+  .cp.faulty { opacity: .55; }
+  .event { font-size: 13px; padding: 4px 0; border-bottom: 1px dashed #eef1f6; }
+  code { background: #f0f2f7; padding: 2px 6px; border-radius: 6px; font-size: 12.5px; }
+  dialog { border: 1px solid #dfe3ec; border-radius: 14px; padding: 24px;
+           width: min(560px, 92vw); }
+  dialog::backdrop { background: rgba(20, 30, 60, .25); }
+  label { display: block; font-size: 13px; color: #5d6b85; margin: 12px 0 4px; }
+  input[type=text], textarea, select { width: 100%; }
+  #toast { position: fixed; bottom: 24px; right: 24px; background: #2b3348; color: #fff;
+           padding: 10px 18px; border-radius: 10px; font-size: 13.5px; display: none; }
+</style>
+</head>
+<body>
+<h1>AgentTaskManager</h1>
+<div class="sub" id="sub"></div>
+
+<div class="bar">
+  <input id="q" placeholder="Search (中文/English)…" style="min-width: 220px">
+  <select id="fstatus">
+    <option value="">All statuses</option>
+    <option value="in_progress">In progress</option>
+    <option value="blocked">Blocked</option>
+    <option value="pending">Pending</option>
+    <option value="done">Done</option>
+    <option value="cancelled">Cancelled</option>
+  </select>
+  <select id="ftag"><option value="">All tags</option></select>
+  <button class="primary" onclick="dlg.showModal()">+ New Task</button>
+</div>
+
+<div id="list"></div>
+<div id="detail"></div>
+
+<dialog id="dlg">
+  <h2 style="margin-top:0">New Task</h2>
+  <form onsubmit="createTask(event)">
+    <label>Title</label><input id="nt-title" type="text" required>
+    <label>Description</label><textarea id="nt-desc" rows="3"></textarea>
+    <label>Priority</label>
+    <select id="nt-pri"><option value="2">P2 — no rush</option>
+      <option value="1">P1 — this week</option><option value="0">P0 — today</option></select>
+    <label>Work dir</label><input id="nt-wd" type="text" placeholder="~/some/project">
+    <label>Tags (comma-separated)</label><input id="nt-tags" type="text">
+    <div style="margin-top:18px; display:flex; gap:10px">
+      <button class="primary" type="submit">Create</button>
+      <button class="ghost" type="button" onclick="dlg.close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let TAGS = [], selected = null, timer = null;
+
+function ago(iso) {
+  if (!iso) return "—";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s/60) + "m ago";
+  if (s < 86400) return Math.floor(s/3600) + "h ago";
+  return Math.floor(s/86400) + "d ago";
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 2500);
+}
+async function api(path, opts) {
+  const r = await fetch("/api" + path, opts && {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(opts),
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    toast((e.detail && (e.detail.message || e.detail)) || r.status + " error");
+    throw new Error("api");
+  }
+  return r.json();
+}
+
+async function refreshTags() {
+  TAGS = await api("/tags");
+  $("ftag").innerHTML = '<option value="">All tags</option>' +
+    TAGS.map(t => `<option>${t}</option>`).join("");
+}
+
+async function loadList() {
+  const q = $("q").value.trim(), st = $("fstatus").value, tg = $("ftag").value;
+  const p = new URLSearchParams();
+  if (q) p.set("q", q); if (st) p.set("status", st); if (tg) p.set("tag", tg);
+  const tasks = await api("/tasks?" + p.toString());
+  let html = `<table><tr><th></th><th>Task</th><th>Status</th><th>Progress</th>
+    <th>Activity</th><th>Tags</th></tr>`;
+  for (const t of tasks) {
+    const pr = t.progress.total
+      ? `${t.progress.done}/${t.progress.total}${t.progress.blocked ? " · <span class=warn>" + t.progress.blocked + " blk</span>" : ""}`
+      : "—";
+    html += `<tr class="row" onclick="showDetail('${t.id}')">
+      <td><span class="dot p${t.priority}"></span></td>
+      <td>${escapeHtml(t.title)}${t.created_by === "agent" ? '<span class="agent-chip">agent-new</span>' : ""}</td>
+      <td><span class="badge st-${t.status}">${t.status}</span></td>
+      <td>${pr}</td>
+      <td class="muted">${ago(t.last_activity_at)}<br>ckpt ${ago(t.last_checkpoint_at)}</td>
+      <td>${t.tags ? "" : ""}</td></tr>`;
+  }
+  html += "</table>";
+  if (!tasks.length) html += '<p class="muted">No tasks.</p>';
+  $("list").innerHTML = html;
+}
+
+async function loadDetail(id) {
+  const d = await api("/tasks/" + id);
+  const pr = d.subtasks.length
+    ? `${d.subtasks.filter(s => s.status === "done").length}/${d.subtasks.length}` : "—";
+  let html = `<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:start">
+      <div>
+        <h2 style="color:#2b3348; margin-bottom:6px">${escapeHtml(d.title)}
+          <span class="badge st-${d.status}">${d.status}</span></h2>
+        <div class="muted">P${d.priority} · progress ${pr} · due ${d.due_at ? d.due_at.slice(0,10) : "—"}
+          · work_dir <code>${escapeHtml(d.work_dir || "—")}</code></div>
+        ${d.description ? `<p>${escapeHtml(d.description)}</p>` : ""}
+      </div>
+      <div style="display:flex; gap:8px; flex-direction:column">
+        <button class="danger" onclick="cancelTask('${d.id}')">Cancel task</button>
+        <button class="ghost" onclick="selected=null; loadList(); $('detail').innerHTML=''">Back to list</button>
+      </div>
+    </div>`;
+
+  html += `<h3>Sessions</h3>`;
+  for (const s of d.sessions) {
+    html += `<div class="event">${s.status === "active" ? "●" : "◌"}
+      <code>${s.session_id.slice(0,8)}…</code> ${s.work_dir} · ${s.status} · ${ago(s.started_at)}
+      ${s.status === "active" ? ` <button class="link" onclick="copyCmd('${escapeHtml(s.resume_command)}')">copy resume ⌘</button>` : ""}</div>`;
+  }
+
+  html += `<h3>Subtasks</h3>`;
+  for (const s of d.subtasks) {
+    const mark = {done: "☑", cancelled: "☒", blocked: "⛔", in_progress: "▶", todo: "○"}[s.status];
+    const style = s.status === "cancelled" ? "opacity:.5" : "";
+    html += `<div class="event" style="${style}">${mark} ${escapeHtml(s.title)}
+      <span class="badge st-${s.status}">${s.status}</span></div>`;
+  }
+  if (!d.subtasks.length) html += `<p class="muted">No subtasks yet (agent plans via MCP).</p>`;
+
+  html += `<h3>Checkpoints</h3>`;
+  d.checkpoints.forEach((c, i) => {
+    html += `<div class="card cp ${c.status}" style="margin:8px 0">
+      <div style="display:flex; justify-content:space-between">
+        <b>${c.kind}</b>
+        <span class="muted">${c.status} · ${c.created_at.replace("T"," ").slice(0,16)}</span>
+      </div>
+      <div class="brief">${renderBrief(c.brief)}</div>
+      ${c.git_anchors ? `<div class="muted">anchors: ${c.git_anchors.map(a => escapeHtml(a.repo_path) + "@" + escapeHtml(String(a.head))).join(", ")}</div>` : ""}
+      <div style="margin-top:8px; display:flex; gap:8px">
+        <button class="ghost" onclick="cpOp('${d.id}','${c.id}','use-as-reference')">Use as reference</button>
+        <button class="danger" onclick="cpOp('${d.id}','${c.id}','mark-faulty')">Mark faulty</button>
+      </div></div>`;
+  });
+  if (!d.checkpoints.length) html += `<p class="muted">No checkpoints yet.</p>`;
+
+  html += `<h3>Activity</h3>`;
+  for (const e of d.events) {
+    html += `<div class="event"><span class="muted">${e.created_at.replace("T"," ").slice(0,16)}</span>
+      ${e.actor_type}${e.actor_session_id ? "·" + e.actor_session_id.slice(0,8) : ""} ·
+      ${e.event_type}</div>`;
+  }
+  html += `</div>`;
+  $("detail").innerHTML = html;
+}
+
+function renderBrief(b) {
+  if (!b) return "";
+  const f = (label, v) => v ? `<b>${label}</b>\n${escapeHtml(String(v))}\n` : "";
+  return f("Goal", b.goal) + f("Current state", b.current_state) +
+    f("Key decisions", (b.key_decisions || []).join("\n- ")) +
+    f("Next steps", (b.next_steps || []).join("\n- ")) +
+    f("Open questions", (b.open_questions || []).join("\n- "));
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function copyCmd(cmd) { navigator.clipboard.writeText(cmd); toast("Copied: " + cmd); }
+
+async function createTask(ev) {
+  ev.preventDefault();
+  const body = {
+    title: $("nt-title").value, description: $("nt-desc").value,
+    priority: +$("nt-pri").value, work_dir: $("nt-wd").value || null,
+    tags: $("nt-tags").value.split(",").map(s => s.trim()).filter(Boolean),
+  };
+  await api("/tasks", body);
+  dlg.close(); ev.target.reset(); toast("Task created"); loadList();
+}
+async function cancelTask(id) {
+  const reason = prompt("Cancel reason?"); if (!reason) return;
+  await api(`/tasks/${id}/cancel`, {reason}); toast("Task cancelled");
+  selected = null; $("detail").innerHTML = ""; loadList();
+}
+async function cpOp(tid, cid, op) {
+  await api(`/tasks/${tid}/checkpoints/${cid}/${op}`); toast("Done"); loadDetail(tid);
+}
+function showDetail(id) { selected = id; $("list").innerHTML = ""; loadDetail(id); }
+
+let deb;
+$("q").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(loadList, 300); });
+$("fstatus").addEventListener("change", () => { selected = null; $("detail").innerHTML=""; loadList(); });
+$("ftag").addEventListener("change", () => { selected = null; $("detail").innerHTML=""; loadList(); });
+
+function tick() {
+  timer && clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try {
+      await refreshTags();
+      if (selected) { await loadDetail(selected); }
+      else { await loadList(); }
+    } catch (e) { $("sub").textContent = "service unreachable — is it running?"; }
+    tick();
+  }, 5000);
+}
+(async () => { await refreshTags(); await loadList(); tick(); })();
+</script>
+</body>
+</html>

@@ -1,4 +1,7 @@
-"""UUIDv7 generator (ADR-01: BINARY(16), app-generated, time-ordered)."""
+"""UUIDv7 contract (stdlib-backed since 2026-12-12; custom impl deleted).
+
+Pins: 16 bytes, version nibble 7, RFC variant, time-ordered prefix, uniqueness.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +11,8 @@ from agtm.ids import uuid7
 def test_uuid7_version_and_variant_bits() -> None:
     b = uuid7()
     assert len(b) == 16
-    assert b[6] >> 4 == 7  # version nibble
-    assert b[8] >> 6 == 0b10  # RFC 4122 variant
+    assert b[6] >> 4 == 7
+    assert b[8] >> 6 == 0b10
 
 
 def test_uuid7_time_ordered_prefix() -> None:
