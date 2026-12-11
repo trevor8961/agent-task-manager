@@ -30,10 +30,11 @@
 
 ### P1 设计文档(纸面产出,逐份送审)
 - [x] 本计划文档
-- [x] docs/design/schema.md —— MySQL 建表语句 + 领域模型映射
-- [ ] docs/design/mcp.md —— MCP 工具签名 + 守则全文 + 权限矩阵
-- [ ] docs/design/ui.md —— 菜单栏 popover + Dashboard + 任务详情结构草图
-- [ ] docs/design/recovery.md —— 腐化恢复流程规范化(三方对账/孤儿变更/回退)
+- [x] docs/design/schema.md —— MySQL 建表语句 + 领域模型映射(含用户审查后的 4 ADR + 团队保险修订)
+- [x] docs/design/mcp.md —— MCP 工具签名 + 迁移矩阵 + takeover 关卡 + 守则全文 + 红线清单
+- [x] docs/design/ui.md —— popover/Dashboard/详情/Settings 四界面 + 双时间语义 + 交互细节
+- [x] docs/design/recovery.md —— 恢复流程规范化(决策树/六步/对账/孤儿/回退)
+- [x] docs/design/requirements.md —— R-xx 需求基线(含 4 轮用户审查修订)
 - [ ] .env.example(随 P2 产出)
 
 ### P2 服务核心(FastAPI + MySQL)
