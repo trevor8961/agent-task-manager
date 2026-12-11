@@ -1,4 +1,4 @@
-# 需求基线(R-01 ~ R-18)
+# 需求基线(R-01~R-18 + R-A1~R-A5)
 
 > v1 · 2026-12-11 · 从需求对话冻结提炼,每条注明来源场景。
 > 这是「满足需求」的客观基准物:设计文档、测试、代码均以 R-xx 编号追溯。
@@ -21,7 +21,7 @@
 
 - **R-07 结构** append-only 历史;brief 结构化(goal/current_state/key_decisions/next_steps/open_questions);可选 git_anchors(打卡时各 repo HEAD);kind=milestone|takeover。〔场景4〕
 - **R-08 选择权归人** Use as reference / Mark faulty 仅 human;不建 DAG、无 parent 指针、无合并逻辑;回退=两次点击;坏档保留不删;tasks.current_checkpoint_id 为权威指针。〔场景4〕
-- **R-09 接管流程** 新 session 第一动作 get_task_context;必须**三方对账**(checkpoint 意图↔git 证据↔工作区现状);发现**孤儿变更**(对不上任何记录的改动)必须停手,列出清单交人裁决(回滚到 anchor/人工确认保留);接管 checkpoint 写入前必须完成核对。〔场景4·图3〕
+- **R-09 接管流程** 新 session 第一动作 get_task_context;必须**三方对账**(checkpoint 意图↔git 证据↔工作区现状);发现**孤儿变更**(对不上任何记录的改动)必须停手,列出清单交人裁决(回滚到 anchor/人工确认保留);接管 checkpoint 写入前必须完成核对。✱ **协议化强化(待确认)**:attach_session 时服务端置任务为 takeover_pending,在该 session 写出接管 checkpoint 之前,任何写工具调用一律拒绝——校验从守则升级为关卡,结构强制 R-10 的前置条件。〔场景4·图3〕
 - **R-10 黄金法则** 接管 checkpoint 不得静默吸收任何未解释的变更。〔图3〕
 
 ## Session
@@ -33,8 +33,12 @@
 
 ## 权限矩阵
 
-- **R-15 人机分工** human:建/删任务、优先级/到期、换 session、checkpoint 选择、建子任务;agent:启动/计划/状态/打卡/block/complete/attach 自己;**agent 无删任务权、无替换 session 权、不改优先级**。〔场景1〕
-- **R-16 写面封闭** agent 写库动作仅限 MCP 工具封闭集合,无自由写入;守则写入工具 description;守则含:子任务粒度标准、计划变更即打卡、恢复核对清单。〔场景1·图2〕
+- **R-15 人机分工** human:建/删任务、优先级/到期、**取消任务**、**标签增删改**、换 session、checkpoint 选择、建子任务;agent:启动/计划/状态/打卡/block/complete/attach 自己;**agent 无删任务权、无替换 session 权、不改优先级、无建任务权、无 tag 写入权**。〔场景1〕
+- **R-16 写面封闭** agent 写库动作仅限 MCP 工具封闭集合,无自由写入;守则写入工具 description;守则含:子任务粒度标准、计划变更即打卡、恢复核对清单。✱ **v1 封闭集合(自审裁决,待确认)**:
+  写:start_task / plan_task(brief 必填) / update_subtask_status / complete_subtask(brief 必填) / checkpoint_task(brief 必填) / block_task(reason 必填) / unblock_task(note 必填) / complete_task(summary 必填) / attach_session
+  读:get_task_context(含 staleness 信号) / list_tasks / list_active_sessions
+  **明确不在集合**:create_task(违反 R-15,建任务走 HTTP)、update_progress(进度由子任务比承载,冗余砍除)、delete/replace(权限红线)。
+  状态迁移合法矩阵(任务/子任务)在 mcp.md 定义,为红线测试依据。〔场景1·图2〕
 
 ## UI 与交互
 
