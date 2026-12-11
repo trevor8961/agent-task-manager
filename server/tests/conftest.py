@@ -80,6 +80,11 @@ class Db:
         )
         return gid
 
+    async def seed_tag(self, name: str) -> bytes:
+        tid = uuid7()
+        await self.execute("INSERT INTO tags (id, name) VALUES (%s, %s)", (tid, name))
+        return tid
+
     async def seed_checkpoint(self, task_id: bytes, author_user_id: bytes) -> bytes:
         cid = uuid7()
         await self.execute(
