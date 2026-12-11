@@ -17,6 +17,7 @@
 | events | 事件流水(append-only) | 谁在何时做了什么 |
 | task_repos | 任务↔仓库/分支(可选) | (task_id, repo_path) 唯一 |
 | settings | 服务配置(如终端偏好) | JSON 值 |
+| task_deletions | 删除墓碑(代替软删):人删任务时快照整个子树后硬删 | 可恢复、可审计,查询零污染 |
 | schema_migrations | 迁移账本 | 简易 runner,按版本号执行 .sql |
 
 ## 001_init.sql
@@ -140,6 +141,18 @@ CREATE TABLE settings (
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
               ON UPDATE CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB;
+
+-- 删除墓碑:human 删任务时,服务层先把整个子树快照进 JSON,再级联硬删
+-- (不含 FK:任务已不存在,存的是快照值;恢复=墓碑反序列化回插)
+CREATE TABLE task_deletions (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  task_id     BIGINT UNSIGNED NOT NULL,        -- 原任务 id(仅作记录,无 FK)
+  title       VARCHAR(255) NOT NULL,           -- 冗余标题,列表可读
+  snapshot    JSON NOT NULL,                    -- 任务+子任务+标签+sessions+checkpoints+events 全量
+  reason      VARCHAR(512) NULL,
+  deleted_by  VARCHAR(8) NOT NULL DEFAULT 'human',
+  deleted_at  DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB;
 ```
 
 ## events.event_type 枚举(v1)
@@ -152,18 +165,38 @@ CREATE TABLE settings (
 
 ## 关键设计决策
 
+**ADR-01 主键用 BIGINT 自增,不用 UUID。** 依据 R-A1:单机单库单写者,无多实例合并/防枚举需求;
+BIGINT 8 字节、尾部顺序插入利好 InnoDB 聚簇索引、人肉查询友好。若未来多设备同步,迁移路径 UUIDv7,今日不做。
+
+**ADR-02 状态历史不拆表,events 是唯一事实源。** subtask/session 的状态迁移史已由事件流承载
+(subtask_status_changed / session_attached|replaced|retired,payload 含 from/to);
+再拆历史表会造成同一事实双源漂移。当前态在实体行,迁移史在事件流,是本系统刻意维持的单一事实源结构。
+
+**ADR-03 删除语义:硬删+墓碑,不用布尔软删。** 动机(可恢复/可审计)采纳,形态换:
+布尔列在 MySQL 的代价 —— ①无部分索引,唯一约束(tags.name/(task_id,session_id)/(task_id,repo_path))
+与软删冲突;②所有查询永久附加 WHERE deleted=0 的渗露风险。墓碑表只在 human 删除时写一次快照,查询零污染。
+tag 删除例外:标签是元数据,级联移除关联即可,审计价值近零,不设墓碑;
+UI 层删除前弹确认框列出受影响任务数(见 docs/design/ui.md)。
+
+**ADR-04 last_activity_at 保留,不换 updated_at,也不新增通用 updated_at。** 语义分工:
+last_activity_at=「最后一次实质活动」(写 event 同事务刷新,用于列表排序与停滞检测);
+通用 updated_at=「任意行变更」(含改名/改优先级,会污染停滞信号)。只有 settings 表有 updated_at
+(该表唯一需要的时间戳,字段自维护)。
+
 1. **tasks.current_checkpoint_id 是权威指针**;checkpoints.status 列是同事务维护的展示缓存
    (「Use as reference」= 旧档置 superseded、新档置 current、改指针,一个事务完成)。
    append-only:checkpoint 记录永不 UPDATE(除 status 列)永不 DELETE。
 2. **last_activity_at 冗余列**:每次写 event 同事务刷新,列表页排序/停滞提示不用聚合 events。
 3. **目录重叠检测**在应用层:`active` 状态 sessions 取 work_dir 做相等/前缀判断,不做 SQL 特殊函数。
-4. **删除语义**:只有 human 能删任务(UI 动作),级联清子数据,事件流水随任务消失——删除是人工明确决定,接受;
-   agent 无删除权(权限矩阵见 docs/design/mcp.md)。
+4. **删除语义**:见 ADR-03;agent 无删除权(权限矩阵见 docs/design/mcp.md);subtasks 极少硬删
+(取消走保留置灰),且 events 无 subtask FK,删子任务不丢事件流水。
 5. **搜索**:FULLTEXT(ngram, BOOLEAN MODE)为主,`LIKE '%kw%'` 为回退合并结果
    (ngram 对单字/短词有边界情况,中文双字词命中良好;诚实预期:召回≠精确子串,回退补齐)。
    检索范围 v1:tasks.title/description;checkpoint/子任务全文搜索留 v2。
 6. **迁移**:migrations/NNN_*.sql + 轻量 runner(启动时比对 schema_migrations 顺序执行,无 alembic 依赖);
    测试夹具每轮对 pitaskmanager_test 重建全部 schema。
+7. **settings 表存运行时用户偏好**(.env 存基础设施/密钥,二者分工):首个键 terminal={type:iterm|
+   terminal|ghostly|custom, command_template?},Dashboard 可改,Swift 壳经 HTTP 读(依据 R-17/R-18)。
 
 ## 领域模型映射(pydantic)
 
