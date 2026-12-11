@@ -38,14 +38,15 @@
 - [ ] .env.example(随 P2 产出)
 
 ### P2 服务核心(FastAPI + MySQL)
-- [ ] 测试库准备:agenttaskmanager_test + 授权;pytest 夹具(每轮重建 schema)
-- [ ] server/ Python 包骨架(包名 `agtm`)+ 迁移框架(schema_migrations + 001_init.sql,按 schema.md 定稿 DDL,目标库 agenttaskmanager)
-- [ ] 领域层:状态机/权限矩阵/checkpoint 规则/事件记录(TDD,覆盖率目标 ~100%)
+- [x] 测试库准备:agenttaskmanager_test + 授权;pytest 夹具(每测试重建 schema,实测 4s/60 例)
+- [x] server/ Python 包骨架(agtm)+ 迁移框架(schema_migrations + 001_init.sql);钉 pymysql<1.2(aiomysql escape 陷阱)
+- [x] 领域层:状态机(任务/子任务迁移矩阵 + actor 权限门控,TDD 矩阵全覆盖)+ uuid7 生成器
+- [ ] 领域层:服务层(原子五合一事务、takeover 关卡、红线集合)
 - [ ] 视图层:pydantic 实体 + 视图模型(pydantic-resolve Core API)
 - [ ] HTTP API:任务 CRUD/列表排序筛选/详情组装/设置
 - [ ] MCP server:FastMCP 工具 + 守则 + 一致性测试(FastMCP 客户端驱动)
 - [ ] 中文搜索:ngram FULLTEXT + LIKE 回退
-- [ ] 阶段门禁:全量回归通过
+- [ ] 阶段门禁:全量回归通过 + 冷眼审查
 
 ### P3 Web(Vue 3 + Vuetify)
 - [ ] 脚手架 + 与 OpenAPI 的类型对接

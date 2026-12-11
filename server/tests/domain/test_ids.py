@@ -14,7 +14,8 @@ def test_uuid7_version_and_variant_bits() -> None:
 
 def test_uuid7_time_ordered_prefix() -> None:
     prefixes = [int.from_bytes(uuid7()[:6], "big") for _ in range(50)]
-    assert all(a <= b for a, b in zip(prefixes, prefixes[1:], strict=True))
+    # prefixes[1:] is intentionally one shorter — zip pairwise (strict=False is the point)
+    assert all(a <= b for a, b in zip(prefixes, prefixes[1:], strict=False))
 
 
 def test_uuid7_uniqueness() -> None:
