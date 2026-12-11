@@ -10,7 +10,11 @@
 - **R-02 子任务** 一层不嵌套；五态 todo/in_progress/blocked/done/cancelled;取消的保留置灰并说明原因；每个子任务须可客观判定 done。〔场景3〕
 - **R-03 计划的生成** 子任务由 agent 在执行中拆分并更新状态(evolutionary),human 也可创建(如写验收要求);子任务状态变更自动写 event。〔场景3〕
 - **R-04 进度量化** 无手动百分比;进度=子任务完成比,无子任务则看状态机;显示如 "3/5 + 2h ago"。〔场景3〕
-- **R-05 打卡规则** checkpoint 仅在两类时刻写入:①子任务完成 ②计划变更(增/删/改/取消子任务);不写过程流水;progress 汇报为里程碑级。〔图2〕
+- **R-05 打卡规则** checkpoint 在两类时刻写入:①子任务完成 ②计划变更(增/删/改/取消子任务);
+  **时机由协议强制**:状态迁移工具(complete_subtask/plan_task/block_task/complete_task)必填简报参数,
+  服务端同事务原子写入,不打卡则状态无法迁移;独立 checkpoint_task 仅供非边界时刻(踩坑/重大决策)。
+  不写过程流水。质量(非时机)由守则约束:简报须支撑冷启动。get_task_context 返回
+  checkpoint_staleness 信号,agent 自见补档需求,不经人转达。〔图2〕
 - **R-06 任务完成** complete_task 附一句成果摘要;统计(耗时/计数)从 events 自动推导,人不维护字段。〔图2〕
 
 ## Checkpoint(认知快照)
