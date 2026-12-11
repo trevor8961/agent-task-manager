@@ -1,0 +1,52 @@
+# 需求基线(R-01 ~ R-18)
+
+> v1 · 2026-12-11 · 从需求对话冻结提炼,每条注明来源场景。
+> 这是「满足需求」的客观基准物:设计文档、测试、代码均以 R-xx 编号追溯。
+> 变更流程:先改本文件(需用户确认),再改下游。
+
+## 任务与进度
+
+- **R-01 任务模型** 任务含标题/描述/优先级(P0-P2)/到期日/状态(pending/in_progress/blocked/done/cancelled)/标签(多对多)；排序=优先级→到期日→创建时间。〔图2〕
+- **R-02 子任务** 一层不嵌套；五态 todo/in_progress/blocked/done/cancelled;取消的保留置灰并说明原因；每个子任务须可客观判定 done。〔场景3〕
+- **R-03 计划的生成** 子任务由 agent 在执行中拆分并更新状态(evolutionary),human 也可创建(如写验收要求);子任务状态变更自动写 event。〔场景3〕
+- **R-04 进度量化** 无手动百分比;进度=子任务完成比,无子任务则看状态机;显示如 "3/5 + 2h ago"。〔场景3〕
+- **R-05 打卡规则** checkpoint 仅在两类时刻写入:①子任务完成 ②计划变更(增/删/改/取消子任务);不写过程流水;progress 汇报为里程碑级。〔图2〕
+- **R-06 任务完成** complete_task 附一句成果摘要;统计(耗时/计数)从 events 自动推导,人不维护字段。〔图2〕
+
+## Checkpoint(认知快照)
+
+- **R-07 结构** append-only 历史;brief 结构化(goal/current_state/key_decisions/next_steps/open_questions);可选 git_anchors(打卡时各 repo HEAD);kind=milestone|takeover。〔场景4〕
+- **R-08 选择权归人** Use as reference / Mark faulty 仅 human;不建 DAG、无 parent 指针、无合并逻辑;回退=两次点击;坏档保留不删;tasks.current_checkpoint_id 为权威指针。〔场景4〕
+- **R-09 接管流程** 新 session 第一动作 get_task_context;必须**三方对账**(checkpoint 意图↔git 证据↔工作区现状);发现**孤儿变更**(对不上任何记录的改动)必须停手,列出清单交人裁决(回滚到 anchor/人工确认保留);接管 checkpoint 写入前必须完成核对。〔场景4·图3〕
+- **R-10 黄金法则** 接管 checkpoint 不得静默吸收任何未解释的变更。〔图3〕
+
+## Session
+
+- **R-11 关联模型** (task_id, session_id) 唯一;work_dir+session_id 强绑定;status=active/replaced/retired;替换后旧 session 保留可查。〔场景4〕
+- **R-12 替换权** New Session 仅 human 触发;agent 只能 attach 自己,无权替换/顶替。〔场景4〕
+- **R-13 并发警告** 两个 active session 的 work_dir 相等或互为祖先/后代 → UI 警告(不禁止);分支不同不豁免。〔图6〕
+- **R-14 终端续接** Resume/New Session 在配置的终端中执行 `cd <work_dir> && pi --session-id <id>`(精确恢复,不用交互式 --resume)。〔场景5〕
+
+## 权限矩阵
+
+- **R-15 人机分工** human:建/删任务、优先级/到期、换 session、checkpoint 选择、建子任务;agent:启动/计划/状态/打卡/block/complete/attach 自己;**agent 无删任务权、无替换 session 权、不改优先级**。〔场景1〕
+- **R-16 写面封闭** agent 写库动作仅限 MCP 工具封闭集合,无自由写入;守则写入工具 description;守则含:子任务粒度标准、计划变更即打卡、恢复核对清单。〔场景1·图2〕
+
+## UI 与交互
+
+- **R-17 菜单栏递进** popover 概要(活跃任务/警告区/Resume 行内按钮/距上次打卡时间)→ 直拉终端 → Open Dashboard(默认浏览器);Swift 壳只读 HTTP、不碰 DB、不膨胀。〔图5〕
+- **R-18 Dashboard** 网页全功能客户端;**界面全英文,数据任意语言**;中文搜索可用(ngram+LIKE 回退);设置含终端选择(iterm/terminal/ghostty/custom);服务未运行时 Swift 壳仅提示不拉起。〔场景5〕
+
+## 架构(已冻结)
+
+- **R-A1 架构形态** Docker 容器服务(FastAPI+FastMCP+pydantic-resolve Core API);MySQL 走 localmysql(本机唯一实例)专用库;web 构建期打进镜像;pi 经 `docker exec -i` 接 MCP;端口 7847;配置走 .env 不入库;服务由人/agent 拉起。
+- **R-A2 备份** v1 不做(数据快照能力留 v2)。
+- **R-A3 开发纪律** 计划先行落文档、TDD、阶段门禁全量回归、需求追溯(R-xx)。
+
+## 追溯规则
+
+1. 设计文档(schema/mcp/ui/recovery)每个决策段标注「依据:R-xx」
+2. 测试命名/注释标注覆盖的 R;红线测试类别单独成目录(tests/redline/)
+3. P2 门禁含**冷眼审查**:新会话(无设计上下文)对照本文件与实现找偏差
+4. 用户抽查权:任选 R-xx,须能在 10 秒内指出其测试与代码位置
+5. 本文件变更 = 需求变更,须用户确认后才能动下游

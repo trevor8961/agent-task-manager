@@ -11,6 +11,10 @@
 4. **阶段门禁**:每阶段收尾跑全量回归(不只新增测试),通过才进下一阶段
 5. **文档=事实**:设计文档与代码同仓,文档漂移即 bug
 6. **配置走 .env 不推仓库**(用户已确认);.env.example 推送作为模板
+7. **需求追溯**:docs/design/requirements.md 为需求基线(R-01~R-18),设计/测试/代码标注 R-xx;缺口分析机械化(有 R 无测试=漏,有测试无 R=多余)
+8. **红线测试**:权限矩阵不变量独立成目录 tests/redline/(agent 不可删/不可换 session/events 只增不减/checkpoint 不可 UPDATE 除 status)
+9. **冷眼审查**:P2/P3 门禁时新开无上下文会话,对照 requirements.md 审实现找偏差
+10. **验收勾选权归用户**:阶段验收清单由用户亲手执行打勾,agent 不代勾
 
 ✱ 待确认:①上述方法论整体拍板;②在 localmysql 上建 `pitaskmanager_test` 测试库(同账号授权)
 
