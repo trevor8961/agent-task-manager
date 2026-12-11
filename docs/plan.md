@@ -1,4 +1,4 @@
-# PiTaskManager 开发计划(v1)
+# AgentTaskManager 开发计划(v1)
 
 > 本文件是开发的**活文档**:防止长流程中上下文丢失,每完成一步勾选并记录偏差。
 > 意图:agent 执行、人类调度的任务跟踪系统;架构与技术栈已冻结(见 README)。
@@ -17,13 +17,13 @@
 10. **验收勾选权归用户**:阶段验收清单由用户亲手执行打勾,agent 不代勾
 11. **自审纪律**:每份交付物提交前,以读者视角重读 + 原则自我适用检查(我立的规矩有没有打自己的脸);发现的问题按严重度分级呈现,新决策标 ✱ 待用户确认
 
-✱ 待确认:①上述方法论整体拍板;②在 localmysql 上建 `pitaskmanager_test` 测试库(同账号授权)
+✱ 待确认:①上述方法论整体拍板;②在 localmysql 上建 `agenttaskmanager_test` 测试库(同账号授权)
 
 ## 阶段与 WBS
 
 ### P0 基建(已完成)
-- [x] ~/Tools/PiTaskManager 目录、git 仓库、GitHub remote(trevor8961/pi-task-manager,HTTPS+token)
-- [x] localmysql 实例(本机唯一 MySQL,库 pitaskmanager,mysql-net 网络)
+- [x] ~/Tools/AgentTaskManager 目录、git 仓库、GitHub remote(trevor8961/agent-task-manager,HTTPS+token)
+- [x] localmysql 实例(本机唯一 MySQL,库 agenttaskmanager,mysql-net 网络)
 - [x] 需求流程图 docs/flows.html(六场景,已对齐)
 - [x] 推送修复:http.version=HTTP/1.1(VPN 下偶发 empty reply)
 - [x] .gitignore(.env 等不入库)
@@ -38,8 +38,8 @@
 - [ ] .env.example(随 P2 产出)
 
 ### P2 服务核心(FastAPI + MySQL)
-- [ ] 测试库准备:pitaskmanager_test + 授权;pytest 夹具(每轮重建 schema)
-- [ ] server/ Python 包骨架 + 迁移框架(schema_migrations + 001_init.sql)
+- [ ] 测试库准备:agenttaskmanager_test + 授权;pytest 夹具(每轮重建 schema)
+- [ ] server/ Python 包骨架(包名 `agtm`)+ 迁移框架(schema_migrations + 001_init.sql,按 schema.md 定稿 DDL,目标库 agenttaskmanager)
 - [ ] 领域层:状态机/权限矩阵/checkpoint 规则/事件记录(TDD,覆盖率目标 ~100%)
 - [ ] 视图层:pydantic 实体 + 视图模型(pydantic-resolve Core API)
 - [ ] HTTP API:任务 CRUD/列表排序筛选/详情组装/设置

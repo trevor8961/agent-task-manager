@@ -1,4 +1,4 @@
-# Schema 设计(MySQL 8.4 / pitaskmanager 库)
+# Schema 设计(MySQL 8.4 / agenttaskmanager 库)
 
 > v1.1 · 2026-12-11 · 待用户审阅
 > 约定:utf8mb4 / utf8mb4_0900_ai_ci;InnoDB;时间一律 UTC `DATETIME(6)`;
@@ -228,7 +228,7 @@ last_activity_at=「最后一次实质活动」(写 event 同事务刷新,用于
    (ngram 对单字/短词有边界情况,中文双字词命中良好;诚实预期:召回≠精确子串,回退补齐)。
    检索范围 v1:tasks.title/description;checkpoint/子任务全文搜索留 v2。
 6. **迁移**:migrations/NNN_*.sql + 轻量 runner(启动时比对 schema_migrations 顺序执行,无 alembic 依赖);
-   测试夹具每轮对 pitaskmanager_test 重建全部 schema。
+   测试夹具每轮对 agenttaskmanager_test 重建全部 schema。
 7. **settings 表存运行时用户偏好**(.env 存基础设施/密钥,二者分工):首个键 terminal={type:iterm|
    terminal|ghostly|custom, command_template?},Dashboard 可改,Swift 壳经 HTTP 读(依据 R-17/R-18)。
 
@@ -245,11 +245,11 @@ views:      TaskCard(列表:标题/状态/优先级/进度比/距上次打卡 �
 
 ## 服务连接
 
-- aiomysql 连接池,host=localmysql(经 mysql-net)、库 pitaskmanager、账号 pitaskmanager
+- aiomysql 连接池,host=localmysql(经 mysql-net)、库 agenttaskmanager、账号 agenttaskmanager
 - 凭据从项目 .env 读取(DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME),.env 不入库,.env.example 入库
 - 会话 time_zone 固定 UTC,应用层负责展示时区
 
 ## 测试库(待确认 ✱)
 
-`pitaskmanager_test` + pitaskmanager 账号授权(与生产库同实例、同账号、不同库);
+`agenttaskmanager_test` + agenttaskmanager 账号授权(与生产库同实例、同账号、不同库);
 pytest 夹具:连接 → 依次执行 migrations/*.sql → 跑测试 → drop 重建下一轮。

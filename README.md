@@ -1,8 +1,8 @@
-# PiTaskManager
+# AgentTaskManager
 
 > macOS 单机任务跟踪工具 —— agent 执行、人类调度。
-> Agent-maintained task tracking for pi coding agent sessions, built on the principle:
-> **agents maintain the data, humans supervise the quality.**
+> Agent-agnostic task tracking over MCP — any coding agent can execute; humans supervise.
+> Built on the principle: **agents maintain the data, humans supervise the quality.**
 
 ## 架构
 
@@ -13,14 +13,14 @@
 │  Swift 菜单栏壳(瘦客户端)←── HTTP ────────────┤        │
 └────────────────────────────────────────────────┼───────┘
                                                  ▼
-                                  ┌─ 容器 pitaskmanager ─────┐
+                                  ┌─ 容器 agenttaskmanager ─────┐
                                   │ FastAPI + FastMCP        │
                                   │ pydantic-resolve(视图组装) │
                                   └──────────┬───────────────┘
                                              ▼ aiomysql
                                   ┌─ localmysql(本机唯一实例)─┐
                                   │ MySQL 8.4 · utf8mb4/ngram │
-                                  │ database: pitaskmanager   │
+                                  │ database: agenttaskmanager   │
                                   └───────────────────────────┘
 ```
 
@@ -31,7 +31,7 @@
 | 服务核心 | Python / FastAPI(容器化,Dockerfile 为唯一构建依据) |
 | 视图组装 | pydantic-resolve Core API(`resolve_*` / `post_*`) |
 | MCP | FastMCP(flat tools,守则写入工具 description) |
-| 持久层 | MySQL 8.4(`~/Tools/localmysql` 实例,专用 database `pitaskmanager`) |
+| 持久层 | MySQL 8.4(`~/Tools/localmysql` 实例,专用 database `agenttaskmanager`) |
 | Web UI | Vue 3 + Vuetify 3 + Vite(界面英文,数据任意语言;构建期打进镜像) |
 | 菜单栏 | Swift / SwiftUI MenuBarExtra(SPM + 自有 make-app.sh) |
 | 测试 | pytest(真库集成,不 mock)+ FastMCP 客户端一致性 + Playwright E2E |

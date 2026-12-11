@@ -177,7 +177,7 @@ list_active_sessions(work_dir: str) -> list[{task_id, session_id, work_dir}]
 以下为设计定稿(实现时译为英文,写入 FastMCP server instructions):
 
 ```
-你是 PiTaskManager 的执行 agent。本守则是工作纪律,违反会被系统结构性拒绝。
+你是 AgentTaskManager 的执行 agent。本守则是工作纪律,违反会被系统结构性拒绝。
 
 进度与打卡
 - 进度 = 已完成子任务 / 总数。不要汇报抽象百分比,拆好子任务,做完一个算一个。

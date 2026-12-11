@@ -31,7 +31,7 @@
 - **R-11 关联模型** (task_id, session_id) 唯一;work_dir+session_id 强绑定;status=active/replaced/retired;替换后旧 session 保留可查。〔场景4〕
 - **R-12 替换权** New Session 仅 human 触发;agent 只能 attach 自己,无权替换/顶替。〔场景4〕
 - **R-13 并发警告** 两个 active session 的 work_dir 相等或互为祖先/后代 → UI 警告(不禁止);分支不同不豁免。〔图6〕
-- **R-14 终端续接** Resume/New Session 在配置的终端中执行 `cd <work_dir> && pi --session-id <id>`(精确恢复,不用交互式 --resume)。〔场景5〕
+- **R-14 终端续接** Resume/New Session 在配置的终端中执行 `cd <work_dir> && pi --session-id <id>`(精确恢复,不用交互式 --resume)。v1 唯一实现引擎=pi;架构上 sessions.engine 是数据字段,其他 agent 引擎(claude code 等)的 resume 命令模板接入=v2 配置工作。〔场景5〕
 
 ## 权限矩阵
 
