@@ -9,10 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pymysql.err import Error as MySQLError
 
 from agtm.ids import uuid7
 from agtm.migrate import apply_migrations
-from tests.conftest import Db, MySQLError
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 
@@ -32,27 +32,27 @@ EXPECTED_TABLES = {
 }
 
 
-async def test_schema_creates_expected_tables(db: Db) -> None:
+async def test_schema_creates_expected_tables(db) -> None:
     rows = await db.fetchall(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"
     )
     assert {r[0] for r in rows} == EXPECTED_TABLES
 
 
-async def test_migration_ledger_records_version_1(db: Db) -> None:
+async def test_migration_ledger_records_version_1(db) -> None:
     row = await db.fetchone("SELECT version, name FROM schema_migrations")
     assert row is not None
     assert row[0] == 1
     assert str(row[1]).startswith("001_")
 
 
-async def test_rerun_is_idempotent(db: Db) -> None:
+async def test_rerun_is_idempotent(db) -> None:
     ran = await apply_migrations(db.conn, MIGRATIONS_DIR)
     assert ran == []
     assert await db.count("tasks") == 0  # schema untouched, no data
 
 
-async def test_check_rejects_bad_task_status(db: Db) -> None:
+async def test_check_rejects_bad_task_status(db) -> None:
     uid = await db.seed_user()
     with pytest.raises(MySQLError, match="(?i)check constraint"):
         await db.execute(
@@ -61,7 +61,7 @@ async def test_check_rejects_bad_task_status(db: Db) -> None:
         )
 
 
-async def test_check_rejects_bad_priority(db: Db) -> None:
+async def test_check_rejects_bad_priority(db) -> None:
     uid = await db.seed_user()
     with pytest.raises(MySQLError, match="(?i)check constraint"):
         await db.execute(
@@ -70,7 +70,7 @@ async def test_check_rejects_bad_priority(db: Db) -> None:
         )
 
 
-async def test_check_rejects_bad_checkpoint_kind(db: Db) -> None:
+async def test_check_rejects_bad_checkpoint_kind(db) -> None:
     uid = await db.seed_user()
     tid = await db.seed_task(uid)
     with pytest.raises(MySQLError, match="(?i)check constraint"):
@@ -81,7 +81,7 @@ async def test_check_rejects_bad_checkpoint_kind(db: Db) -> None:
         )
 
 
-async def test_fk_rejects_orphan_subtask(db: Db) -> None:
+async def test_fk_rejects_orphan_subtask(db) -> None:
     uid = await db.seed_user()
     with pytest.raises(MySQLError):
         await db.execute(
@@ -91,7 +91,7 @@ async def test_fk_rejects_orphan_subtask(db: Db) -> None:
         )
 
 
-async def test_fk_rejects_orphan_event(db: Db) -> None:
+async def test_fk_rejects_orphan_event(db) -> None:
     uid = await db.seed_user()
     with pytest.raises(MySQLError):
         await db.execute(
@@ -101,7 +101,7 @@ async def test_fk_rejects_orphan_event(db: Db) -> None:
         )
 
 
-async def test_unique_task_session_rejects_duplicate(db: Db) -> None:
+async def test_unique_task_session_rejects_duplicate(db) -> None:
     uid = await db.seed_user()
     tid = await db.seed_task(uid)
     await db.seed_session(tid, uid, session_id="sess-1")
@@ -109,7 +109,7 @@ async def test_unique_task_session_rejects_duplicate(db: Db) -> None:
         await db.seed_session(tid, uid, session_id="sess-1")
 
 
-async def test_delete_task_cascades_children(db: Db) -> None:
+async def test_delete_task_cascades_children(db) -> None:
     uid = await db.seed_user()
     tid = await db.seed_task(uid)
     sid = await db.seed_subtask(tid, uid)
@@ -129,7 +129,7 @@ async def test_delete_task_cascades_children(db: Db) -> None:
     assert await db.count("events", "task_id = %s", (tid,)) == 0
 
 
-async def test_checkpoint_brief_must_be_valid_json(db: Db) -> None:
+async def test_checkpoint_brief_must_be_valid_json(db) -> None:
     uid = await db.seed_user()
     tid = await db.seed_task(uid)
     with pytest.raises(MySQLError):

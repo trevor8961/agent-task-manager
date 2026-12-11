@@ -62,13 +62,16 @@ class Db:
     async def seed_subtask(self, task_id: bytes, owner_id: bytes, title: str = "step") -> bytes:
         sid = uuid7()
         await self.execute(
-            "INSERT INTO subtasks (id, task_id, title, status, created_by_user_id, created_by_type) "
+            "INSERT INTO subtasks "
+            "(id, task_id, title, status, created_by_user_id, created_by_type) "
             "VALUES (%s, %s, %s, %s, %s, %s)",
             (sid, task_id, title, "todo", owner_id, "agent"),
         )
         return sid
 
-    async def seed_session(self, task_id: bytes, user_id: bytes, session_id: str = "sess-1") -> bytes:
+    async def seed_session(
+        self, task_id: bytes, user_id: bytes, session_id: str = "sess-1"
+    ) -> bytes:
         gid = uuid7()
         await self.execute(
             "INSERT INTO sessions (id, task_id, user_id, session_id, work_dir, status) "

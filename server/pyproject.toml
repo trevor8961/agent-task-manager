@@ -5,6 +5,7 @@ description = "AgentTaskManager service core (FastAPI + FastMCP, MySQL persisten
 requires-python = ">=3.10"
 dependencies = [
     "aiomysql>=0.3",
+    "pymysql>=1.1,<1.2",
     "cryptography>=42",
 ]
 
