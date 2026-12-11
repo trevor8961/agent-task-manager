@@ -51,7 +51,7 @@ const diagrams = [
 {
   title: "图 2 · 任务常规生命周期(happy path + 日常循环)",
   code: `flowchart TD
-    A["👤 人:创建任务(标题/标签/优先级 P0-P2/可选 repo+branch)"] --> B["👤 人:点 Resume 续跑 或自己在终端启动 pi"]
+    A["👤 人:创建任务(HTTP,定优先级/标签/到期) 或 agent:MCP create_task(默认P2,仅引用既有标签)"] --> B["👤 人:点 Resume 续跑 或自己在终端启动 pi"]
     B --> C["agent:start_task + attach_session (work_dir + session_id)"]
     C --> D["agent:plan_task 拆子任务(3~7 个,每个可客观判断 done)"]
     D --> E{"🔁 执行循环"}

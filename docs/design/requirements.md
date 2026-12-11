@@ -9,7 +9,9 @@
 - **R-01 任务模型** 任务含标题/描述/优先级(P0-P2)/到期日/状态(pending/in_progress/blocked/done/cancelled)/标签(多对多)；排序=优先级→到期日→创建时间。〔图2〕
 - **R-02 子任务** 一层不嵌套；五态 todo/in_progress/blocked/done/cancelled;取消的保留置灰并说明原因；每个子任务须可客观判定 done。〔场景3〕
 - **R-03 计划的生成** 子任务由 agent 在执行中拆分并更新状态(evolutionary),human 也可创建(如写验收要求);子任务状态变更自动写 event。〔场景3〕
-- **R-04 进度量化** 无手动百分比;进度=子任务完成比,无子任务则看状态机;显示如 "3/5 + 2h ago"。〔场景3〕
+- **R-04 进度量化** 无手动百分比;进度=子任务完成比,无子任务则看状态机;显示如 "3/5" 配状态徽标
+  (如 "· 1 blocked");**不做子任务权重**——拆分守则要求子任务量级相近(过重继续拆),粒度均匀即隐式等权;
+  v2 触发条件:若实际使用中 done/total 持续误导决策,加 weight 列(纯增量,零返工)。〔场景3〕
 - **R-05 打卡规则** checkpoint 在两类时刻写入:①子任务完成 ②计划变更(增/删/改/取消子任务);
   **时机由协议强制**:状态迁移工具(complete_subtask/plan_task/block_task/complete_task)必填简报参数,
   服务端同事务原子写入,不打卡则状态无法迁移;独立 checkpoint_task 仅供非边界时刻(踩坑/重大决策)。
@@ -33,11 +35,16 @@
 
 ## 权限矩阵
 
-- **R-15 人机分工** human:建/删任务、优先级/到期、**取消任务**、**标签增删改**、换 session、checkpoint 选择、建子任务;agent:启动/计划/状态/打卡/block/complete/attach 自己;**agent 无删任务权、无替换 session 权、不改优先级、无建任务权、无 tag 写入权**。〔场景1〕
+- **R-15 人机分工**(2026-12-11 用户需求变更:create_task 保留)human:删任务、优先级/到期、取消任务、
+  标签增删改、换 session、checkpoint 选择、建子任务;agent:建任务(见下)、启动/计划/状态/打卡/block/
+  complete/attach 自己;**agent 无删任务权、无替换 session 权、不改优先级、不能新建 tag、不能设置任务优先级**。
+  agent 建任务护栏:默认 P2、仅引用既有 tag、事件记录 actor=agent、UI 可见"agent 新建"标识待人工调度。〔场景1〕
 - **R-16 写面封闭** agent 写库动作仅限 MCP 工具封闭集合,无自由写入;守则写入工具 description;守则含:子任务粒度标准、计划变更即打卡、恢复核对清单。✱ **v1 封闭集合(自审裁决,待确认)**:
-  写:start_task / plan_task(brief 必填) / update_subtask_status / complete_subtask(brief 必填) / checkpoint_task(brief 必填) / block_task(reason 必填) / unblock_task(note 必填) / complete_task(summary 必填) / attach_session
+  写:create_task(默认P2/仅引用既有 tag/不接受优先级) / start_task / plan_task(brief 必填) / update_subtask_status /
+  complete_subtask(brief 必填) / checkpoint_task(brief 必填) / block_task(reason 必填) / unblock_task(note 必填) /
+  complete_task(summary 必填) / attach_session
   读:get_task_context(含 staleness 信号) / list_tasks / list_active_sessions
-  **明确不在集合**:create_task(违反 R-15,建任务走 HTTP)、update_progress(进度由子任务比承载,冗余砍除)、delete/replace(权限红线)。
+  **明确不在集合**:update_progress(进度由子任务比承载,冗余砍除)、delete/replace(权限红线)。
   状态迁移合法矩阵(任务/子任务)在 mcp.md 定义,为红线测试依据。〔场景1·图2〕
 
 ## UI 与交互
