@@ -73,3 +73,18 @@
 - MySQL 8.4:ngram_token_size=2、utf8mb4、UTC(DATETIME(6))
 - pi 精确恢复:cd work_dir && pi --session-id <id>;--resume 是交互式,不用
 - 文档更新纪律:每完成 WBS 项,勾选并写偏差
+
+## 愿景与 v2 路线(依据 R-A4/R-A5,现在不做,仅记录演进方向)
+
+**产品假设链**:v1 验证「checkpoint 纪律可持续」→ v2 单队友试点 → v3 团队推广。
+v1 最大未验证假设不是团队能否使用,而是单人能否养成打卡纪律;团队化是纯增量工作,不验证新东西。
+
+**v2 团队化改造清单(均为加法,不动现有结构)**:
+- 中心部署:服务容器搬团队服务器;成员浏览器/Swift 壳/MCP 都指向中心
+- 账号认证:简版 token 起步;users.role 生效(member/manager/admin)
+- MCP 传输:docker exec stdio → streamable-http(每个成员的 pi 直连中心)
+- 团队看板:按成员的活跃/阻塞/停滞视图;manager 只读角色
+- review 视图:任务详情里的 checkpoint 叙述即「可消费的方案源」
+- settings 归属拆分:per-device 类配置(terminal)迁出中心库(ADR-06)
+- 采纳路径分岔记录:若成员各自先跑 v1 再合并,UUIDv7 保证无重编号;若直接中心部署,
+  v1 数据导入时保留原 ID 即可(见 ADR-01)

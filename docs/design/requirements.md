@@ -42,6 +42,9 @@
 - **R-A1 架构形态** Docker 容器服务(FastAPI+FastMCP+pydantic-resolve Core API);MySQL 走 localmysql(本机唯一实例)专用库;web 构建期打进镜像;pi 经 `docker exec -i` 接 MCP;端口 7847;配置走 .env 不入库;服务由人/agent 拉起。
 - **R-A2 备份** v1 不做(数据快照能力留 v2)。
 - **R-A3 开发纪律** 计划先行落文档、TDD、阶段门禁全量回归、需求追溯(R-xx)。
+- **R-A4 愿景:团队任务管理** 终态是团队工具——管理者需看见成员当前任务进度;review 需可消费的开发过程与实现方案源(checkpoint 简报+事件流水即为此资产)。采纳路径:v1 自用验证 → v2 单队友试点 → v3 团队推广。
+- **R-A5 v1 范围=单用户,带团队保险** v1 不做账号/权限/中心部署/团队视图(纯增量,不验证新假设);
+但不可逆决策预付保险:主键 UUIDv7、users 表与 owner/actor 语义(ADR-01/05)。
 
 ## 追溯规则
 
