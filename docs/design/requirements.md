@@ -23,7 +23,7 @@
 
 - **R-07 结构** append-only 历史;brief 结构化(goal/current_state/key_decisions/next_steps/open_questions);可选 git_anchors(打卡时各 repo HEAD);kind=milestone|takeover。〔场景4〕
 - **R-08 选择权归人** Use as reference / Mark faulty 仅 human;不建 DAG、无 parent 指针、无合并逻辑;回退=两次点击;坏档保留不删;tasks.current_checkpoint_id 为权威指针。〔场景4〕
-- **R-09 接管流程** 新 session 第一动作 get_task_context;必须**三方对账**(checkpoint 意图↔git 证据↔工作区现状);发现**孤儿变更**(对不上任何记录的改动)必须停手,列出清单交人裁决(回滚到 anchor/人工确认保留);接管 checkpoint 写入前必须完成核对。✱ **协议化强化(待确认)**:attach_session 时服务端置任务为 takeover_pending,在该 session 写出接管 checkpoint 之前,任何写工具调用一律拒绝——校验从守则升级为关卡,结构强制 R-10 的前置条件。〔场景4·图3〕
+- **R-09 接管流程** 新 session 第一动作 get_task_context;必须**三方对账**(checkpoint 意图↔git 证据↔工作区现状);发现**孤儿变更**(对不上任何记录的改动)必须停手,列出清单交人裁决(回滚到 anchor/人工确认保留);接管 checkpoint 写入前必须完成核对。**协议化关卡(已确认 2026-12-12)**:任务已有 checkpoint 时,新 session attach 后服务端置 takeover_pending,在该 session 写出接管 checkpoint(kind=takeover)之前,任何写工具调用一律拒绝(错误信息引导走读档校验流程)——校验从守则升级为结构关卡,强制 R-10 的前置条件。全新任务无档可读,不触发关卡。〔场景4·图3〕
 - **R-10 黄金法则** 接管 checkpoint 不得静默吸收任何未解释的变更。〔图3〕
 
 ## Session
@@ -39,7 +39,7 @@
   标签增删改、换 session、checkpoint 选择、建子任务;agent:建任务(见下)、启动/计划/状态/打卡/block/
   complete/attach 自己;**agent 无删任务权、无替换 session 权、不改优先级、不能新建 tag、不能设置任务优先级**。
   agent 建任务护栏:默认 P2、仅引用既有 tag、事件记录 actor=agent、UI 可见"agent 新建"标识待人工调度。〔场景1〕
-- **R-16 写面封闭** agent 写库动作仅限 MCP 工具封闭集合,无自由写入;守则写入工具 description;守则含:子任务粒度标准、计划变更即打卡、恢复核对清单。✱ **v1 封闭集合(自审裁决,待确认)**:
+- **R-16 写面封闭**(已确认 2026-12-12) agent 写库动作仅限 MCP 工具封闭集合,无自由写入;守则写入工具 description;守则含:子任务粒度标准、计划变更即打卡、恢复核对清单。v1 封闭集合:
   写:create_task(默认P2/仅引用既有 tag/不接受优先级) / start_task / plan_task(brief 必填) / update_subtask_status /
   complete_subtask(brief 必填) / checkpoint_task(brief 必填) / block_task(reason 必填) / unblock_task(note 必填) /
   complete_task(summary 必填) / attach_session
